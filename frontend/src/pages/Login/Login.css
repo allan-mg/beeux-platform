@@ -97,3 +97,21 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+
+.login__forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -10px;
+}
+
+.login__forgot-link {
+  color: var(--beeux-navy);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.login__forgot-link:hover {
+  text-decoration: underline;
+}

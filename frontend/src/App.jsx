@@ -21,6 +21,7 @@ import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminTeam from "./pages/AdminTeam/AdminTeam";
 import TeamInviteAccept from "./pages/TeamInviteAccept/TeamInviteAccept";
 import PasswordReset from "./pages/PasswordReset/PasswordReset";
+import ForgotPassword from "./pages/ForgotPassword/ForgotPassword";
 
 import { getCurrentUser } from "./api/authApi";
 
@@ -67,6 +68,8 @@ function App() {
         <Route path="/register" element={<Register />} />
 
         <Route path="/login" element={<Login />} />
+
+        <Route path="/forgot-password" element={<ForgotPassword />} />
 
         <Route
           path="/dashboard"

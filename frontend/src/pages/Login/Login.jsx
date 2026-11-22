@@ -5,7 +5,7 @@ import "./Login.css";
 import { login, getCurrentUser } from "../../api/authApi";
 import { useContext } from "react";
 import CurrentUserContext from "../../contexts/CurrentUserContext";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 function Login() {
   const [formData, setFormData] = useState({
@@ -100,6 +100,12 @@ function Login() {
                 required
               />
             </label>
+
+            <div className="login__forgot-row">
+              <Link className="login__forgot-link" to="/forgot-password">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
 
             {errorMessage && (
               <p className="login__message login__message_type_error">

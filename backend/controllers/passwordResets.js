@@ -57,6 +57,64 @@ const createTeamMemberPasswordReset = async (req, res, next) => {
   }
 };
 
+
+const requestAdminPasswordReset = async (req, res, next) => {
+  try {
+    const email = req.body.email?.trim().toLowerCase();
+
+    if (!email) {
+      const error = new Error("Email is required");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const genericResponse = {
+      message:
+        "If the email belongs to an active administrator account, a password reset request was created.",
+    };
+
+    const user = await User.findOne({
+      email,
+      role: "admin",
+      isActive: { $ne: false },
+    }).select("name email role isActive");
+
+    if (!user) {
+      return res.send(genericResponse);
+    }
+
+    await PasswordReset.deleteMany({
+      user: user._id,
+      usedAt: null,
+    });
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashResetToken(token);
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 60);
+
+    await PasswordReset.create({
+      user: user._id,
+      tokenHash,
+      requestedBy: null,
+      expiresAt,
+    });
+
+    if (process.env.NODE_ENV !== "production") {
+      return res.send({
+        ...genericResponse,
+        development: {
+          token,
+          expiresAt,
+        },
+      });
+    }
+
+    return res.send(genericResponse);
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getPasswordReset = async (req, res, next) => {
   try {
     const tokenHash = hashResetToken(req.params.token);
@@ -150,6 +208,7 @@ const completePasswordReset = async (req, res, next) => {
 };
 
 module.exports = {
+  requestAdminPasswordReset,
   createTeamMemberPasswordReset,
   getPasswordReset,
   completePasswordReset,

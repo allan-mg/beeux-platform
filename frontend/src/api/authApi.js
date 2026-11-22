@@ -101,3 +101,21 @@ export const completePasswordReset = ({ token, password }) =>
 
     return data;
   });
+
+
+export const requestAdminPasswordReset = ({ email }) =>
+  fetch(`${API_BASE_URL}/password-resets/request-admin`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  }).then(async (res) => {
+    const data = await res.json();
+
+    if (!res.ok) {
+      return Promise.reject(data.message || `Error: ${res.status}`);
+    }
+
+    return data;
+  });
