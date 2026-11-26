@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import Header from "../../components/Header/Header";
 import Footer from "../../components/Footer/Footer";
-import { requestAdminPasswordReset } from "../../api/authApi";
+import { requestPasswordReset } from "../../api/authApi";
 
 import "./ForgotPassword.css";
 
@@ -21,10 +21,10 @@ function ForgotPassword() {
     setSuccessMessage("");
     setDevelopmentLink("");
 
-    requestAdminPasswordReset({ email })
+    requestPasswordReset({ email })
       .then((data) => {
         setSuccessMessage(
-          "Si el correo corresponde a una cuenta administrativa activa, se creó una solicitud de restablecimiento.",
+          "Si el correo corresponde a una cuenta BeeUX, se creó una solicitud de restablecimiento.",
         );
 
         if (data.development?.token) {
@@ -56,8 +56,8 @@ function ForgotPassword() {
           <span className="forgot-password__eyebrow">Seguridad BeeUX</span>
           <h1>Recupera tu contraseña</h1>
           <p>
-            Por ahora este flujo está habilitado para cuentas administrativas.
-            Ingresa el correo asociado a tu cuenta.
+            Ingresa el correo asociado a tu cuenta de BeeUX para restablecer tu
+            contraseña.
           </p>
 
           <form className="forgot-password__form" onSubmit={handleSubmit}>

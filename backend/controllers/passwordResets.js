@@ -58,7 +58,7 @@ const createTeamMemberPasswordReset = async (req, res, next) => {
 };
 
 
-const requestAdminPasswordReset = async (req, res, next) => {
+const requestPasswordReset = async (req, res, next) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
 
@@ -70,14 +70,12 @@ const requestAdminPasswordReset = async (req, res, next) => {
 
     const genericResponse = {
       message:
-        "If the email belongs to an active administrator account, a password reset request was created.",
+        "If the email belongs to a BeeUX account, a password reset request was created.",
     };
 
-    const user = await User.findOne({
-      email,
-      role: "admin",
-      isActive: { $ne: false },
-    }).select("name email role isActive");
+    const user = await User.findOne({ email }).select(
+      "name email role isActive",
+    );
 
     if (!user) {
       return res.send(genericResponse);
@@ -208,7 +206,7 @@ const completePasswordReset = async (req, res, next) => {
 };
 
 module.exports = {
-  requestAdminPasswordReset,
+  requestPasswordReset,
   createTeamMemberPasswordReset,
   getPasswordReset,
   completePasswordReset,

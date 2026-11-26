@@ -103,8 +103,8 @@ export const completePasswordReset = ({ token, password }) =>
   });
 
 
-export const requestAdminPasswordReset = ({ email }) =>
-  fetch(`${API_BASE_URL}/password-resets/request-admin`, {
+export const requestPasswordReset = ({ email }) =>
+  fetch(`${API_BASE_URL}/password-resets/request`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

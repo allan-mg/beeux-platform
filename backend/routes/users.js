@@ -22,7 +22,7 @@ const {
 } = require("../controllers/teamInvites");
 
 const {
-  requestAdminPasswordReset,
+  requestPasswordReset,
   createTeamMemberPasswordReset,
   getPasswordReset,
   completePasswordReset,
@@ -45,7 +45,7 @@ router.post("/admin/team/invitations", auth, admin, createTeamInvite);
 router.get("/team/invitations/:token", getTeamInvite);
 router.post("/team/invitations/accept", acceptTeamInvite);
 
-router.post("/password-resets/request-admin", requestAdminPasswordReset);
+router.post("/password-resets/request", requestPasswordReset);
 
 router.post(
   "/admin/team/:userId/password-reset",
