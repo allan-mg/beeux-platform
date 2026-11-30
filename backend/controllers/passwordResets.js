@@ -3,6 +3,8 @@ const bcrypt = require("bcryptjs");
 
 const User = require("../models/user");
 const PasswordReset = require("../models/passwordReset");
+const sendEmail = require("../utils/sendEmail");
+const passwordResetTemplate = require("../templates/passwordReset");
 
 const hashResetToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
@@ -57,7 +59,6 @@ const createTeamMemberPasswordReset = async (req, res, next) => {
   }
 };
 
-
 const requestPasswordReset = async (req, res, next) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
@@ -97,14 +98,27 @@ const requestPasswordReset = async (req, res, next) => {
       expiresAt,
     });
 
-    if (process.env.NODE_ENV !== "production") {
-      return res.send({
-        ...genericResponse,
-        development: {
-          token,
-          expiresAt,
-        },
+    try {
+      const frontendUrl = process.env.FRONTEND_URL;
+
+      if (!frontendUrl) {
+        throw new Error("FRONTEND_URL is not configured");
+      }
+
+      const resetUrl = new URL(
+        `/password-reset/${token}`,
+        frontendUrl,
+      ).toString();
+
+      await sendEmail({
+        to: user.email,
+        ...passwordResetTemplate(resetUrl),
       });
+    } catch (emailError) {
+      console.error(
+        "Password reset email failed:",
+        emailError.code || "EMAIL_SEND_ERROR",
+      );
     }
 
     return res.send(genericResponse);

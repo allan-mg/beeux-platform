@@ -24,7 +24,7 @@ function ForgotPassword() {
     requestPasswordReset({ email })
       .then((data) => {
         setSuccessMessage(
-          "Si el correo corresponde a una cuenta BeeUX, se creó una solicitud de restablecimiento.",
+          "Si el correo corresponde a una cuenta BeeUX, recibirás un enlace para restablecer tu contraseña.",
         );
 
         if (data.development?.token) {
