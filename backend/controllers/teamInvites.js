@@ -4,6 +4,9 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/user");
 const TeamInvite = require("../models/teamInvite");
 
+const sendEmail = require("../utils/sendEmail");
+const teamInviteTemplate = require("../templates/teamInvite");
+
 const hashInviteToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
@@ -19,22 +22,38 @@ const createTeamInvite = async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (existingUser) {
-      const error = new Error("A user with this email already exists");
+      const error = new Error(
+        "Ya existe un usuario con este correo electrónico",
+      );
       error.statusCode = 409;
       throw error;
     }
+
+    const frontendUrl = process.env.FRONTEND_URL;
+
+    if (!frontendUrl) {
+      throw new Error("FRONTEND_URL is not configured");
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashInviteToken(token);
+
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+
+    const inviteUrl = new URL(
+      `/team/invitations/${token}`,
+      frontendUrl,
+    ).toString();
 
     await TeamInvite.deleteMany({
       email: normalizedEmail,
       acceptedAt: null,
     });
-
-    const token = crypto.randomBytes(32).toString("hex");
-    const tokenHash = hashInviteToken(token);
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
 
     const invite = await TeamInvite.create({
       name: name.trim(),
@@ -45,13 +64,33 @@ const createTeamInvite = async (req, res, next) => {
       expiresAt,
     });
 
+    try {
+      await sendEmail({
+        to: invite.email,
+        ...teamInviteTemplate(inviteUrl),
+      });
+    } catch (emailError) {
+      await TeamInvite.deleteOne({ _id: invite._id });
+
+      console.error(
+        "Team invitation email failed:",
+        emailError.code || "EMAIL_SEND_ERROR",
+      );
+
+      const error = new Error(
+        "No se pudo enviar la invitación por correo. Intenta nuevamente.",
+      );
+      error.statusCode = 502;
+      throw error;
+    }
+
     res.status(201).send({
       _id: invite._id,
       name: invite.name,
       email: invite.email,
       role: invite.role,
       expiresAt: invite.expiresAt,
-      token,
+      message: "Invitation email sent successfully",
     });
   } catch (error) {
     next(error);

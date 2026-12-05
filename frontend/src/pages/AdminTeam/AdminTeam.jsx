@@ -15,9 +15,7 @@ import "./AdminTeam.css";
 function AdminTeam() {
   const [teamMembers, setTeamMembers] = useState([]);
   const [formData, setFormData] = useState({ name: "", email: "" });
-  const [inviteLink, setInviteLink] = useState("");
-  const [passwordResetLink, setPasswordResetLink] = useState("");
-  const [passwordResetName, setPasswordResetName] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [memberActionId, setMemberActionId] = useState("");
@@ -38,7 +36,9 @@ function AdminTeam() {
         setTeamMembers(data);
       })
       .catch((error) => {
-        setErrorMessage(error.message || error || "No se pudo cargar el equipo.");
+        setErrorMessage(
+          error.message || error || "No se pudo cargar el equipo.",
+        );
       })
       .finally(() => {
         setIsLoading(false);
@@ -71,7 +71,6 @@ function AdminTeam() {
     setIsSubmitting(true);
     setErrorMessage("");
     setSuccessMessage("");
-    setInviteLink("");
 
     createTeamInvite({
       token,
@@ -79,36 +78,19 @@ function AdminTeam() {
       email: formData.email,
     })
       .then((invite) => {
-        const link = `${window.location.origin}/team/invitations/${invite.token}`;
-
-        setInviteLink(link);
         setSuccessMessage(
-          `Invitación creada para ${invite.name}. El enlace vence en 7 días.`,
+          `Invitación enviada correctamente a ${invite.email}. El enlace vence en 7 días.`,
         );
+
         setFormData({ name: "", email: "" });
       })
       .catch((error) => {
         setErrorMessage(
-          error.message || error || "No se pudo crear la invitación.",
+          error.message || error || "No se pudo enviar la invitación.",
         );
       })
       .finally(() => {
         setIsSubmitting(false);
-      });
-  };
-
-  const handleCopyLink = (link, successText) => {
-    if (!link) {
-      return;
-    }
-
-    navigator.clipboard
-      .writeText(link)
-      .then(() => {
-        setSuccessMessage(successText);
-      })
-      .catch(() => {
-        setErrorMessage("No se pudo copiar el enlace automáticamente.");
       });
   };
 
@@ -120,7 +102,7 @@ function AdminTeam() {
     }
 
     const confirmed = window.confirm(
-      `¿Generar un enlace para restablecer la contraseña de ${member.name}?`,
+      `¿Enviar un correo para restablecer la contraseña de ${member.name}?`,
     );
 
     if (!confirmed) {
@@ -130,27 +112,21 @@ function AdminTeam() {
     setPasswordResetActionId(member._id);
     setErrorMessage("");
     setSuccessMessage("");
-    setPasswordResetLink("");
-    setPasswordResetName("");
 
     createTeamMemberPasswordReset({
       token,
       userId: member._id,
     })
-      .then((reset) => {
-        const link = `${window.location.origin}/password-reset/${reset.token}`;
-
-        setPasswordResetLink(link);
-        setPasswordResetName(member.name);
+      .then(() => {
         setSuccessMessage(
-          `Enlace de restablecimiento creado para ${member.name}. Vence en 1 hora.`,
+          `Correo de recuperación enviado a ${member.email}. El enlace vence en 1 hora.`,
         );
       })
       .catch((error) => {
         setErrorMessage(
           error.message ||
             error ||
-            "No se pudo generar el enlace de restablecimiento.",
+            "No se pudo enviar el correo de recuperación.",
         );
       })
       .finally(() => {
@@ -188,7 +164,9 @@ function AdminTeam() {
       .then((updatedMember) => {
         setTeamMembers((current) =>
           current.map((item) =>
-            item._id === updatedMember._id ? { ...item, ...updatedMember } : item,
+            item._id === updatedMember._id
+              ? { ...item, ...updatedMember }
+              : item,
           ),
         );
 
@@ -200,7 +178,9 @@ function AdminTeam() {
       })
       .catch((error) => {
         setErrorMessage(
-          error.message || error || "No se pudo actualizar el acceso del empleado.",
+          error.message ||
+            error ||
+            "No se pudo actualizar el acceso del empleado.",
         );
       })
       .finally(() => {
@@ -209,8 +189,12 @@ function AdminTeam() {
   };
 
   const employees = teamMembers.filter((member) => member.role === "employee");
-  const activeEmployees = employees.filter((member) => member.isActive !== false);
-  const inactiveEmployees = employees.filter((member) => member.isActive === false);
+  const activeEmployees = employees.filter(
+    (member) => member.isActive !== false,
+  );
+  const inactiveEmployees = employees.filter(
+    (member) => member.isActive === false,
+  );
   const admins = teamMembers.filter((member) => member.role === "admin");
 
   return (
@@ -275,7 +259,7 @@ function AdminTeam() {
               </label>
 
               <button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creando invitación..." : "Crear invitación"}
+                {isSubmitting ? "Enviando invitación..." : "Enviar invitación"}
               </button>
             </form>
 
@@ -290,60 +274,7 @@ function AdminTeam() {
                 {successMessage}
               </p>
             )}
-
-            {inviteLink && (
-              <div className="admin-team__invite-result">
-                <div>
-                  <span>Enlace de invitación</span>
-                  <code>{inviteLink}</code>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyLink(inviteLink, "Enlace de invitación copiado.")
-                  }
-                >
-                  Copiar enlace
-                </button>
-              </div>
-            )}
           </section>
-
-          {passwordResetLink && (
-            <section className="admin-team__password-reset-section">
-              <div className="admin-team__section-heading">
-                <div>
-                  <span>Seguridad</span>
-                  <h2>Restablecimiento de contraseña</h2>
-                </div>
-              </div>
-
-              <p className="admin-team__password-reset-description">
-                Comparte este enlace únicamente con {passwordResetName}. El
-                enlace vence en 1 hora y solo puede utilizarse una vez.
-              </p>
-
-              <div className="admin-team__invite-result">
-                <div>
-                  <span>Enlace de restablecimiento</span>
-                  <code>{passwordResetLink}</code>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyLink(
-                      passwordResetLink,
-                      "Enlace de restablecimiento copiado.",
-                    )
-                  }
-                >
-                  Copiar enlace
-                </button>
-              </div>
-            </section>
-          )}
 
           <section className="admin-team__members-section">
             <div className="admin-team__section-heading">
@@ -389,7 +320,7 @@ function AdminTeam() {
                           onClick={() => handlePasswordReset(member)}
                         >
                           {passwordResetActionId === member._id
-                            ? "Generando..."
+                            ? "Enviando..."
                             : "Restablecer contraseña"}
                         </button>
                       )}

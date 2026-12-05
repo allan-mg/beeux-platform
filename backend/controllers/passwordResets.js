@@ -27,23 +27,55 @@ const createTeamMemberPasswordReset = async (req, res, next) => {
       throw error;
     }
 
-    await PasswordReset.deleteMany({
-      user: user._id,
-      usedAt: null,
-    });
+    const frontendUrl = process.env.FRONTEND_URL;
+
+    if (!frontendUrl) {
+      throw new Error("FRONTEND_URL is not configured");
+    }
 
     const token = crypto.randomBytes(32).toString("hex");
     const tokenHash = hashResetToken(token);
     const expiresAt = new Date(Date.now() + 1000 * 60 * 60);
 
-    await PasswordReset.create({
+    const resetUrl = new URL(
+      `/password-reset/${token}`,
+      frontendUrl,
+    ).toString();
+
+    await PasswordReset.deleteMany({
+      user: user._id,
+      usedAt: null,
+    });
+
+    const reset = await PasswordReset.create({
       user: user._id,
       tokenHash,
       requestedBy: req.user._id,
       expiresAt,
     });
 
+    try {
+      await sendEmail({
+        to: user.email,
+        ...passwordResetTemplate(resetUrl),
+      });
+    } catch (emailError) {
+      await PasswordReset.deleteOne({ _id: reset._id });
+
+      console.error(
+        "Employee password reset email failed:",
+        emailError.code || "EMAIL_SEND_ERROR",
+      );
+
+      const error = new Error(
+        "No se pudo enviar el correo de recuperación. Intenta nuevamente.",
+      );
+      error.statusCode = 502;
+      throw error;
+    }
+
     res.status(201).send({
+      message: "Password reset email sent successfully",
       user: {
         _id: user._id,
         name: user.name,
@@ -52,7 +84,6 @@ const createTeamMemberPasswordReset = async (req, res, next) => {
         isActive: user.isActive,
       },
       expiresAt,
-      token,
     });
   } catch (error) {
     next(error);
