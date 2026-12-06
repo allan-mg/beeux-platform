@@ -102,9 +102,42 @@ export const completePasswordReset = ({ token, password }) =>
     return data;
   });
 
-
 export const requestPasswordReset = ({ email }) =>
   fetch(`${API_BASE_URL}/password-resets/request`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  }).then(async (res) => {
+    const data = await res.json();
+
+    if (!res.ok) {
+      return Promise.reject(data.message || `Error: ${res.status}`);
+    }
+
+    return data;
+  });
+
+export const verifyEmail = ({ token }) =>
+  fetch(`${API_BASE_URL}/email-verification/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ token }),
+  }).then(async (res) => {
+    const data = await res.json();
+
+    if (!res.ok) {
+      return Promise.reject(data.message || `Error: ${res.status}`);
+    }
+
+    return data;
+  });
+
+export const resendVerificationEmail = ({ email }) =>
+  fetch(`${API_BASE_URL}/email-verification/resend`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

@@ -49,6 +49,27 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+
+    emailVerificationTokenHash: {
+      type: String,
+      select: false,
+      index: true,
+    },
+
+    emailVerificationExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
+    emailVerificationSentAt: {
+      type: Date,
+      select: false,
+    },
+
     legalProfile: {
       entityType: {
         type: String,

@@ -31,8 +31,12 @@ function Register() {
     setSuccessMessage("");
 
     register(formData)
-      .then(() => {
-        setSuccessMessage("Cuenta creada correctamente.");
+      .then((data) => {
+        setSuccessMessage(
+          data.verificationEmailSent
+            ? "Cuenta creada correctamente. Revisa tu correo electrónico para verificar tu cuenta."
+            : "Cuenta creada. No pudimos enviar el correo de verificación. Solicita uno nuevo desde la página de inicio de sesión.",
+        );
 
         setFormData({
           name: "",

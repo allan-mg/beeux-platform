@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const User = require("../models/user");
+const { sendVerificationEmail } = require("./emailVerification");
 
 const {
   moveContractsToAwaitingVerification,
@@ -32,12 +33,24 @@ const createUser = (req, res, next) => {
         password: hash,
       }),
     )
-    .then((user) => {
+    .then(async (user) => {
+      let verificationEmailSent = false;
+
+      try {
+        verificationEmailSent = await sendVerificationEmail(user._id);
+      } catch (emailError) {
+        console.error(
+          "Verification email failed:",
+          emailError.code || "EMAIL_SEND_ERROR",
+        );
+      }
+
       res.status(201).send({
         _id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
+        verificationEmailSent,
       });
     })
     .catch((err) => {
@@ -79,6 +92,15 @@ const login = (req, res, next) => {
         if (!matched) {
           const error = new Error("Email or password is incorrect");
           error.statusCode = 401;
+          throw error;
+        }
+
+        if (user.role === "client" && !user.emailVerifiedAt) {
+          const error = new Error(
+            "Debes verificar tu correo electrónico antes de iniciar sesión.",
+          );
+
+          error.statusCode = 403;
           throw error;
         }
 
@@ -303,7 +325,9 @@ const updateTeamMemberStatus = async (req, res, next) => {
     }
 
     if (user.role !== "employee") {
-      const error = new Error("Only employee accounts can be activated or deactivated here");
+      const error = new Error(
+        "Only employee accounts can be activated or deactivated here",
+      );
       error.statusCode = 400;
       throw error;
     }

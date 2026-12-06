@@ -17,7 +17,7 @@ const auth = async (req, res, next) => {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
 
     const user = await User.findById(payload._id).select(
-      "role isActive passwordChangedAt",
+      "role isActive passwordChangedAt emailVerifiedAt",
     );
 
     if (!user) {
@@ -28,6 +28,12 @@ const auth = async (req, res, next) => {
 
     if (user.isActive === false) {
       const error = new Error("Account is inactive");
+      error.statusCode = 403;
+      return next(error);
+    }
+
+    if (user.role === "client" && !user.emailVerifiedAt) {
+      const error = new Error("Debes verificar tu correo electrónico.");
       error.statusCode = 403;
       return next(error);
     }

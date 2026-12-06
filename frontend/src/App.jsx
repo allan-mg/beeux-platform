@@ -22,6 +22,7 @@ import AdminTeam from "./pages/AdminTeam/AdminTeam";
 import TeamInviteAccept from "./pages/TeamInviteAccept/TeamInviteAccept";
 import PasswordReset from "./pages/PasswordReset/PasswordReset";
 import ForgotPassword from "./pages/ForgotPassword/ForgotPassword";
+import VerifyEmail from "./pages/VerifyEmail/VerifyEmail";
 
 import { getCurrentUser } from "./api/authApi";
 
@@ -155,6 +156,8 @@ function App() {
         <Route path="/team/invitations/:token" element={<TeamInviteAccept />} />
 
         <Route path="/password-reset/:token" element={<PasswordReset />} />
+
+        <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
         <Route
           path="/team/dashboard"

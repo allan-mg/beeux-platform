@@ -2,7 +2,11 @@ import { useState } from "react";
 import Header from "../../components/Header/Header";
 import Footer from "../../components/Footer/Footer";
 import "./Login.css";
-import { login, getCurrentUser } from "../../api/authApi";
+import {
+  login,
+  getCurrentUser,
+  resendVerificationEmail,
+} from "../../api/authApi";
 import { useContext } from "react";
 import CurrentUserContext from "../../contexts/CurrentUserContext";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,6 +16,9 @@ function Login() {
     email: "",
     password: "",
   });
+
+  const [successMessage, setSuccessMessage] = useState("");
+  const [isResending, setIsResending] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -25,6 +32,33 @@ function Login() {
       ...current,
       [name]: value,
     }));
+  };
+
+  const handleResendVerification = () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    if (!formData.email.trim()) {
+      setErrorMessage("Introduce tu correo electrónico.");
+      return;
+    }
+
+    setIsResending(true);
+
+    resendVerificationEmail({
+      email: formData.email,
+    })
+      .then((data) => {
+        setSuccessMessage(data.message);
+      })
+      .catch((error) => {
+        setErrorMessage(
+          error.message || error || "No se pudo solicitar el correo.",
+        );
+      })
+      .finally(() => {
+        setIsResending(false);
+      });
   };
 
   const handleSubmit = (event) => {
@@ -106,6 +140,32 @@ function Login() {
                 ¿Olvidaste tu contraseña?
               </Link>
             </div>
+
+            <div className="login__forgot-row">
+              <button
+                className="login__forgot-link"
+                type="button"
+                onClick={handleResendVerification}
+                disabled={isResending || isLoading}
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 0,
+                  fontFamily: "inherit",
+                }}
+              >
+                {isResending
+                  ? "Solicitando correo..."
+                  : "Reenviar correo de verificación"}
+              </button>
+            </div>
+
+            {successMessage && (
+              <p className="login__message" style={{ color: "#16803D" }}>
+                {successMessage}
+              </p>
+            )}
 
             {errorMessage && (
               <p className="login__message login__message_type_error">

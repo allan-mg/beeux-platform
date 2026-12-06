@@ -16,6 +16,11 @@ const developmentOnly = require("../middlewares/developmentOnly");
 const validateObjectId = require("../middlewares/validateObjectId");
 
 const {
+  verifyEmail,
+  resendVerificationEmail,
+} = require("../controllers/emailVerification");
+
+const {
   createTeamInvite,
   getTeamInvite,
   acceptTeamInvite,
@@ -30,6 +35,10 @@ const {
 
 router.post("/signup", createUser);
 router.post("/signin", login);
+
+router.post("/email-verification/verify", verifyEmail);
+
+router.post("/email-verification/resend", resendVerificationEmail);
 
 router.get("/users/me", auth, getCurrentUser);
 router.get("/admin/team", auth, admin, getTeamMembers);
