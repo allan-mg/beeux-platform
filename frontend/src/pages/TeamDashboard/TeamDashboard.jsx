@@ -14,7 +14,7 @@ import {
   addMyTaskFileDeliverable,
 } from "../../api/tasksApi";
 
-import { API_BASE_URL } from "../../config/api";
+import { handleDeliverableClick } from "../../utils/privateFiles";
 
 import "./TeamDashboard.css";
 
@@ -39,18 +39,6 @@ const sourceLabels = {
   affinity: "Affinity",
   drive: "Google Drive",
   external: "Enlace externo",
-};
-
-const getDeliverableUrl = (url) => {
-  if (!url) {
-    return "#";
-  }
-
-  if (url.startsWith("/uploads/")) {
-    return `${API_BASE_URL}${url}`;
-  }
-
-  return url;
 };
 
 function TeamDashboard() {
@@ -906,11 +894,18 @@ function TeamDashboard() {
                               </div>
 
                               <a
-                                href={getDeliverableUrl(deliverable.url)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                href="#"
+                                onClick={(event) =>
+                                  handleDeliverableClick(
+                                    event,
+                                    deliverable,
+                                    setErrorMessage,
+                                  )
+                                }
                               >
-                                Abrir entregable
+                                {deliverable.type === "file"
+                                  ? "Descargar entregable"
+                                  : "Abrir entregable"}
                               </a>
 
                               {deliverable.reviewMessage && (

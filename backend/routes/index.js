@@ -7,6 +7,7 @@ const contractsRouter = require("./contracts");
 const briefsRouter = require("./briefs");
 const projectsRouter = require("./projects");
 const tasksRouter = require("./tasks");
+const privateFilesRouter = require("./privateFiles");
 
 router.get("/", (req, res) => {
   res.send("BeeUX API is running");
@@ -19,4 +20,5 @@ router.use(contractsRouter);
 router.use(briefsRouter);
 router.use(projectsRouter);
 router.use(tasksRouter);
+router.use(privateFilesRouter);
 module.exports = router;

@@ -535,6 +535,89 @@
   filter: brightness(0.96);
 }
 
+/* CONTRACTS */
+
+.admin-projects__contract {
+  min-width: 0;
+  padding: 20px;
+  margin: 20px 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background-color: #f8f9fa;
+}
+
+.admin-projects__contract-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-projects__contract-header h3 {
+  margin: 0;
+  color: var(--beeux-navy);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.admin-projects__contract-status {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background-color: #fff3cd;
+  color: #856404;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-projects__contract-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-projects__contract-button {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: var(--beeux-navy);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.admin-projects__contract-button:hover {
+  background-color: #e5e7eb;
+}
+
+.admin-projects__contract-button--signed {
+  background-color: var(--beeux-yellow);
+  border-color: var(--beeux-yellow);
+}
+
+.admin-projects__contract-button--signed:hover {
+  filter: brightness(0.96);
+  background-color: var(--beeux-yellow);
+}
+
+.admin-projects__contract-empty {
+  margin: 0;
+  color: #667085;
+  font-size: 13px;
+}
+
 /* PROJECT CONTROLS */
 
 .admin-projects__controls {
@@ -1957,6 +2040,24 @@
 }
 
 @media screen and (max-width: 600px) {
+  .admin-projects__contract {
+    padding: 16px;
+  }
+
+  .admin-projects__contract-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .admin-projects__contract-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-projects__contract-button {
+    width: 100%;
+  }
+
   .admin-projects__modal {
     padding: 22px;
   }

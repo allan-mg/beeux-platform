@@ -481,7 +481,7 @@ const addMyTaskDeliverable = async (req, res, next) => {
       });
     }
 
-    if (!task.assignedTo || task.assignedTo.toString() !== req.user._id) {
+    if (!task.assignedTo || String(task.assignedTo) !== String(req.user._id)) {
       return res.status(403).send({
         message: "No tienes permiso para agregar entregables a esta tarea.",
       });
@@ -668,7 +668,9 @@ const getTaskDeliverables = async (req, res, next) => {
     const isAdmin = user.role === "admin";
 
     const isAssignedEmployee =
-      task.assignedTo && task.assignedTo.toString() === req.user._id;
+      user.role === "employee" &&
+      task.assignedTo &&
+      String(task.assignedTo) === String(req.user._id);
 
     if (!isAdmin && !isAssignedEmployee) {
       return res.status(403).send({

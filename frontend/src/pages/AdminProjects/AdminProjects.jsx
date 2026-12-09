@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { API_BASE_URL } from "../../config/api";
+import {
+  handleDeliverableClick,
+  downloadPrivateFile,
+} from "../../utils/privateFiles";
 
 import Header from "../../components/Header/Header";
 import Footer from "../../components/Footer/Footer";
@@ -35,6 +38,15 @@ const statusLabels = {
   in_progress: "En desarrollo",
   review: "Revisión",
   delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+const contractStatusLabels = {
+  awaiting_legal_data: "Pendiente de datos legales",
+  awaiting_verification: "Pendiente de verificación",
+  ready_to_sign: "Listo para firmar",
+  signed: "Firmado",
+  rejected: "Rechazado",
   cancelled: "Cancelado",
 };
 
@@ -81,18 +93,6 @@ const getAssigneeId = (assignedTo) => {
   }
 
   return assignedTo._id || "";
-};
-
-const getDeliverableUrl = (url) => {
-  if (!url) {
-    return "#";
-  }
-
-  if (url.startsWith("/uploads/")) {
-    return `${API_BASE_URL}${url}`;
-  }
-
-  return url;
 };
 
 function AdminProjects() {
@@ -176,6 +176,16 @@ function AdminProjects() {
 
   const [updatingDeliverableVisibilityId, setUpdatingDeliverableVisibilityId] =
     useState(null);
+
+  const handleDownloadContract = async (fileUrl) => {
+    setErrorMessage("");
+
+    try {
+      await downloadPrivateFile(fileUrl);
+    } catch (error) {
+      setErrorMessage(error.message || "No se pudo descargar el contrato.");
+    }
+  };
 
   useEffect(() => {
     if (!successMessage) {
@@ -1515,6 +1525,57 @@ function AdminProjects() {
                             />
                           </div>
 
+                          {project.contract && (
+                            <div className="admin-projects__contract">
+                              <div className="admin-projects__contract-header">
+                                <h3>Contrato del cliente</h3>
+
+                                <span className="admin-projects__contract-status">
+                                  {contractStatusLabels[
+                                    project.contract.status
+                                  ] || project.contract.status}
+                                </span>
+                              </div>
+
+                              <div className="admin-projects__contract-actions">
+                                {project.contract.contractUrl && (
+                                  <button
+                                    type="button"
+                                    className="admin-projects__contract-button"
+                                    onClick={() =>
+                                      handleDownloadContract(
+                                        project.contract.contractUrl,
+                                      )
+                                    }
+                                  >
+                                    Descargar contrato original
+                                  </button>
+                                )}
+
+                                {project.contract.signedContractUrl && (
+                                  <button
+                                    type="button"
+                                    className="admin-projects__contract-button admin-projects__contract-button--signed"
+                                    onClick={() =>
+                                      handleDownloadContract(
+                                        project.contract.signedContractUrl,
+                                      )
+                                    }
+                                  >
+                                    Descargar contrato firmado
+                                  </button>
+                                )}
+
+                                {!project.contract.contractUrl &&
+                                  !project.contract.signedContractUrl && (
+                                    <p className="admin-projects__contract-empty">
+                                      El contrato todavía no ha sido generado.
+                                    </p>
+                                  )}
+                              </div>
+                            </div>
+                          )}
+
                           {clientChangesCount > 0 && (
                             <div className="admin-projects__client-changes-alert">
                               ⚠ {clientChangesCount}{" "}
@@ -2284,24 +2345,27 @@ function AdminProjects() {
                                                           )}
 
                                                           <a
-                                                            href={getDeliverableUrl(
-                                                              deliverable.url,
-                                                            )}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
+                                                            href="#"
+                                                            onClick={(event) =>
+                                                              handleDeliverableClick(
+                                                                event,
+                                                                deliverable,
+                                                                setErrorMessage,
+                                                              )
+                                                            }
                                                           >
-                                                            {deliverable.source ===
-                                                            "canva"
-                                                              ? "Abrir en Canva"
+                                                            {deliverable.type ===
+                                                            "file"
+                                                              ? "Descargar archivo"
                                                               : deliverable.source ===
-                                                                  "drive"
-                                                                ? "Abrir en Drive"
+                                                                  "canva"
+                                                                ? "Abrir en Canva"
                                                                 : deliverable.source ===
-                                                                    "affinity"
-                                                                  ? "Abrir en Affinity"
+                                                                    "drive"
+                                                                  ? "Abrir en Drive"
                                                                   : deliverable.source ===
-                                                                      "upload"
-                                                                    ? "Abrir archivo"
+                                                                      "affinity"
+                                                                    ? "Abrir en Affinity"
                                                                     : "Abrir enlace"}
                                                           </a>
 

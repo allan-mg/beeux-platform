@@ -22,4 +22,6 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Generated documents and uploaded files
 backend/generated/
+backend/uploads/

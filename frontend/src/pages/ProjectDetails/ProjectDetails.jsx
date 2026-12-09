@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { API_BASE_URL } from "../../config/api";
+import { handleDeliverableClick } from "../../utils/privateFiles";
 
 import Header from "../../components/Header/Header";
 import Footer from "../../components/Footer/Footer";
@@ -30,18 +30,6 @@ const timelineSteps = [
   "review",
   "delivered",
 ];
-
-const getDeliverableUrl = (url) => {
-  if (!url) {
-    return "#";
-  }
-
-  if (url.startsWith("/uploads/")) {
-    return `${API_BASE_URL}${url}`;
-  }
-
-  return url;
-};
 
 function ProjectDetails() {
   const { projectId } = useParams();
@@ -350,11 +338,18 @@ function ProjectDetails() {
                     </div>
 
                     <a
-                      href={getDeliverableUrl(deliverable.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href="#"
+                      onClick={(event) =>
+                        handleDeliverableClick(
+                          event,
+                          deliverable,
+                          setErrorMessage,
+                        )
+                      }
                     >
-                      Abrir entregable
+                      {deliverable.type === "file"
+                        ? "Descargar entregable"
+                        : "Abrir entregable"}
                     </a>
 
                     <div className="project-details__deliverable-review">

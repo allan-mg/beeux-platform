@@ -8,7 +8,7 @@ import {
   signContract,
 } from "../../api/contractsApi";
 import { buildContractTemplate } from "../../utils/contractTemplate";
-import { API_BASE_URL } from "../../config/api";
+import { downloadPrivateFile } from "../../utils/privateFiles";
 import "./ContractDetails.css";
 
 function ContractDetails() {
@@ -127,28 +127,32 @@ function ContractDetails() {
       });
   };
 
-  const handleOpenContractPdf = () => {
+  const handleOpenContractPdf = async () => {
     if (!contract?.contractUrl) {
       return;
     }
 
-    window.open(
-      `${API_BASE_URL}${contract.contractUrl}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    setErrorMessage("");
+
+    try {
+      await downloadPrivateFile(contract.contractUrl);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
   };
 
-  const handleOpenSignedContractPdf = () => {
+  const handleOpenSignedContractPdf = async () => {
     if (!contract?.signedContractUrl) {
       return;
     }
 
-    window.open(
-      `${API_BASE_URL}${contract.signedContractUrl}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    setErrorMessage("");
+
+    try {
+      await downloadPrivateFile(contract.signedContractUrl);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
   };
 
   if (isLoading) {
