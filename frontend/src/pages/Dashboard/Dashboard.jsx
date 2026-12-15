@@ -5,6 +5,7 @@ import Footer from "../../components/Footer/Footer";
 import CurrentUserContext from "../../contexts/CurrentUserContext";
 
 import { getMyContracts } from "../../api/contractsApi";
+import { getMyPendingBriefs } from "../../api/briefsApi";
 import { getMyProjects } from "../../api/projectsApi";
 import { updateLegalProfile } from "../../api/authApi";
 
@@ -15,6 +16,8 @@ function Dashboard() {
 
   const [contracts, setContracts] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [pendingBriefs, setPendingBriefs] = useState([]);
+  const [briefsError, setBriefsError] = useState("");
 
   const [isSavingLegalProfile, setIsSavingLegalProfile] = useState(false);
   const [legalProfileMessage, setLegalProfileMessage] = useState("");
@@ -46,6 +49,20 @@ function Dashboard() {
     if (!token) {
       return;
     }
+
+    getMyPendingBriefs(token)
+      .then((data) => {
+        setPendingBriefs(data);
+        setBriefsError("");
+      })
+      .catch((error) => {
+        setBriefsError(
+          error.message ||
+            (typeof error === "string"
+              ? error
+              : "No se pudieron cargar los briefs."),
+        );
+      });
 
     getMyContracts(token)
       .then((data) => {
@@ -87,8 +104,8 @@ function Dashboard() {
 
   const hasSavedLegalProfile = Boolean(
     currentUser?.legalProfile?.legalName &&
-      currentUser?.legalProfile?.taxId &&
-      currentUser?.legalProfile?.phone,
+    currentUser?.legalProfile?.taxId &&
+    currentUser?.legalProfile?.phone,
   );
 
   const legalAddress = currentUser?.legalProfile?.address;
@@ -96,15 +113,11 @@ function Dashboard() {
   const formattedLegalAddress = [
     legalAddress?.street,
     legalAddress?.exteriorNumber,
-    legalAddress?.interiorNumber
-      ? `Int. ${legalAddress.interiorNumber}`
-      : "",
+    legalAddress?.interiorNumber ? `Int. ${legalAddress.interiorNumber}` : "",
     legalAddress?.neighborhood,
     legalAddress?.city,
     legalAddress?.state,
-    legalAddress?.postalCode
-      ? `C.P. ${legalAddress.postalCode}`
-      : "",
+    legalAddress?.postalCode ? `C.P. ${legalAddress.postalCode}` : "",
     legalAddress?.country,
   ]
     .filter(Boolean)
@@ -170,16 +183,13 @@ function Dashboard() {
               updatedUser?.legalProfile?.address?.neighborhood || "",
             city: updatedUser?.legalProfile?.address?.city || "",
             state: updatedUser?.legalProfile?.address?.state || "",
-            postalCode:
-              updatedUser?.legalProfile?.address?.postalCode || "",
+            postalCode: updatedUser?.legalProfile?.address?.postalCode || "",
             country: updatedUser?.legalProfile?.address?.country || "",
           },
         });
 
         setIsEditingLegalProfile(false);
-        setLegalProfileMessage(
-          "Tus datos legales se guardaron correctamente.",
-        );
+        setLegalProfileMessage("Tus datos legales se guardaron correctamente.");
       })
       .catch((error) => {
         setLegalProfileError(error);
@@ -264,6 +274,62 @@ function Dashboard() {
                         }}
                       >
                         Ver contrato
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {briefsError && (
+            <p className="dashboard__form-message dashboard__form-message--error">
+              {briefsError}
+            </p>
+          )}
+
+          {pendingBriefs.length > 0 && (
+            <section className="dashboard__contracts">
+              <div className="dashboard__section-header">
+                <div>
+                  <span className="dashboard__section-eyebrow">Onboarding</span>
+
+                  <h2 className="dashboard__section-title">
+                    Briefs pendientes
+                  </h2>
+
+                  <p className="dashboard__description">
+                    Completa la información de tu negocio para que podamos
+                    comenzar a trabajar en tu servicio.
+                  </p>
+                </div>
+              </div>
+
+              <div className="dashboard__contracts-list">
+                {pendingBriefs.map((brief) => (
+                  <article className="dashboard__contract" key={brief._id}>
+                    <div>
+                      <h3 className="dashboard__contract-title">
+                        {brief.serviceName}
+                      </h3>
+
+                      <p className="dashboard__contract-status">
+                        Estado:{" "}
+                        {brief.status === "in_progress"
+                          ? "En progreso"
+                          : "Pendiente"}
+                      </p>
+                    </div>
+
+                    <div className="dashboard__contract-meta">
+                      <button
+                        className="dashboard__contract-button"
+                        type="button"
+                        onClick={() => {
+                          window.location.href = `/briefs/${brief.order}`;
+                        }}
+                      >
+                        Completar brief
                       </button>
                     </div>
                   </article>
@@ -424,268 +490,266 @@ function Dashboard() {
                 )}
               </div>
             ) : (
-            <form
-              className="dashboard__legal-form"
-              onSubmit={handleLegalProfileSubmit}
-            >
-              <div className="dashboard__form-grid">
-                <label className="dashboard__field">
-                  <span>Tipo de cliente</span>
-
-                  <select
-                    name="entityType"
-                    value={legalProfile.entityType}
-                    onChange={handleLegalProfileChange}
-                  >
-                    <option value="individual">Persona física</option>
-
-                    <option value="business">Empresa / persona moral</option>
-                  </select>
-                </label>
-
-                <label className="dashboard__field">
-                  <span>
-                    {legalProfile.entityType === "business"
-                      ? "Razón social"
-                      : "Nombre legal completo"}
-                  </span>
-
-                  <input
-                    type="text"
-                    name="legalName"
-                    value={legalProfile.legalName}
-                    onChange={handleLegalProfileChange}
-                    placeholder={
-                      legalProfile.entityType === "business"
-                        ? "Nombre legal de la empresa"
-                        : "Nombre completo"
-                    }
-                    required
-                  />
-                </label>
-
-                <label className="dashboard__field">
-                  <span>RFC / identificador fiscal</span>
-
-                  <input
-                    type="text"
-                    name="taxId"
-                    value={legalProfile.taxId}
-                    onChange={handleLegalProfileChange}
-                    placeholder="RFC o identificador fiscal"
-                    required
-                  />
-                </label>
-
-                <label className="dashboard__field">
-                  <span>Teléfono</span>
-
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={legalProfile.phone}
-                    onChange={handleLegalProfileChange}
-                    placeholder="Número de teléfono"
-                    required
-                  />
-                </label>
-
-                {legalProfile.entityType === "business" && (
-                  <label className="dashboard__field dashboard__field--full">
-                    <span>Representante legal</span>
-
-                    <input
-                      type="text"
-                      name="representativeName"
-                      value={legalProfile.representativeName}
-                      onChange={handleLegalProfileChange}
-                      placeholder="Nombre del representante legal"
-                      required
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="dashboard__address">
-                <h3 className="dashboard__form-title">Domicilio legal</h3>
-
+              <form
+                className="dashboard__legal-form"
+                onSubmit={handleLegalProfileSubmit}
+              >
                 <div className="dashboard__form-grid">
                   <label className="dashboard__field">
-                    <span>Calle</span>
+                    <span>Tipo de cliente</span>
+
+                    <select
+                      name="entityType"
+                      value={legalProfile.entityType}
+                      onChange={handleLegalProfileChange}
+                    >
+                      <option value="individual">Persona física</option>
+
+                      <option value="business">Empresa / persona moral</option>
+                    </select>
+                  </label>
+
+                  <label className="dashboard__field">
+                    <span>
+                      {legalProfile.entityType === "business"
+                        ? "Razón social"
+                        : "Nombre legal completo"}
+                    </span>
 
                     <input
                       type="text"
-                      name="street"
-                      value={legalProfile.address.street}
-                      onChange={handleAddressChange}
+                      name="legalName"
+                      value={legalProfile.legalName}
+                      onChange={handleLegalProfileChange}
+                      placeholder={
+                        legalProfile.entityType === "business"
+                          ? "Nombre legal de la empresa"
+                          : "Nombre completo"
+                      }
                       required
                     />
                   </label>
 
                   <label className="dashboard__field">
-                    <span>Número exterior</span>
+                    <span>RFC / identificador fiscal</span>
 
                     <input
                       type="text"
-                      name="exteriorNumber"
-                      value={legalProfile.address.exteriorNumber}
-                      onChange={handleAddressChange}
+                      name="taxId"
+                      value={legalProfile.taxId}
+                      onChange={handleLegalProfileChange}
+                      placeholder="RFC o identificador fiscal"
                       required
                     />
                   </label>
 
                   <label className="dashboard__field">
-                    <span>Número interior</span>
+                    <span>Teléfono</span>
 
                     <input
-                      type="text"
-                      name="interiorNumber"
-                      value={legalProfile.address.interiorNumber}
-                      onChange={handleAddressChange}
-                    />
-                  </label>
-
-                  <label className="dashboard__field">
-                    <span>Colonia</span>
-
-                    <input
-                      type="text"
-                      name="neighborhood"
-                      value={legalProfile.address.neighborhood}
-                      onChange={handleAddressChange}
-                    />
-                  </label>
-
-                  <label className="dashboard__field">
-                    <span>Ciudad</span>
-
-                    <input
-                      type="text"
-                      name="city"
-                      value={legalProfile.address.city}
-                      onChange={handleAddressChange}
+                      type="tel"
+                      name="phone"
+                      value={legalProfile.phone}
+                      onChange={handleLegalProfileChange}
+                      placeholder="Número de teléfono"
                       required
                     />
                   </label>
 
-                  <label className="dashboard__field">
-                    <span>Estado</span>
+                  {legalProfile.entityType === "business" && (
+                    <label className="dashboard__field dashboard__field--full">
+                      <span>Representante legal</span>
 
-                    <input
-                      type="text"
-                      name="state"
-                      value={legalProfile.address.state}
-                      onChange={handleAddressChange}
-                      required
-                    />
-                  </label>
-
-                  <label className="dashboard__field">
-                    <span>Código postal</span>
-
-                    <input
-                      type="text"
-                      name="postalCode"
-                      value={legalProfile.address.postalCode}
-                      onChange={handleAddressChange}
-                      required
-                    />
-                  </label>
-
-                  <label className="dashboard__field">
-                    <span>País</span>
-
-                    <input
-                      type="text"
-                      name="country"
-                      value={legalProfile.address.country}
-                      onChange={handleAddressChange}
-                      required
-                    />
-                  </label>
+                      <input
+                        type="text"
+                        name="representativeName"
+                        value={legalProfile.representativeName}
+                        onChange={handleLegalProfileChange}
+                        placeholder="Nombre del representante legal"
+                        required
+                      />
+                    </label>
+                  )}
                 </div>
-              </div>
 
-              <div className="dashboard__verification-note">
-                <strong>Verificación de identidad</strong>
+                <div className="dashboard__address">
+                  <h3 className="dashboard__form-title">Domicilio legal</h3>
 
-                <p>
-                  Guardar estos datos no significa que hayan sido verificados.
-                  Más adelante BeeUX solicitará la documentación necesaria para
-                  confirmar la identidad o la empresa antes de habilitar la
-                  firma definitiva del contrato.
-                </p>
-              </div>
+                  <div className="dashboard__form-grid">
+                    <label className="dashboard__field">
+                      <span>Calle</span>
 
-              {legalProfileMessage && (
-                <p className="dashboard__form-message dashboard__form-message--success">
-                  {legalProfileMessage}
-                </p>
-              )}
+                      <input
+                        type="text"
+                        name="street"
+                        value={legalProfile.address.street}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
 
-              {legalProfileError && (
-                <p className="dashboard__form-message dashboard__form-message--error">
-                  {legalProfileError}
-                </p>
-              )}
+                    <label className="dashboard__field">
+                      <span>Número exterior</span>
 
-              {hasSavedLegalProfile && (
+                      <input
+                        type="text"
+                        name="exteriorNumber"
+                        value={legalProfile.address.exteriorNumber}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>Número interior</span>
+
+                      <input
+                        type="text"
+                        name="interiorNumber"
+                        value={legalProfile.address.interiorNumber}
+                        onChange={handleAddressChange}
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>Colonia</span>
+
+                      <input
+                        type="text"
+                        name="neighborhood"
+                        value={legalProfile.address.neighborhood}
+                        onChange={handleAddressChange}
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>Ciudad</span>
+
+                      <input
+                        type="text"
+                        name="city"
+                        value={legalProfile.address.city}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>Estado</span>
+
+                      <input
+                        type="text"
+                        name="state"
+                        value={legalProfile.address.state}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>Código postal</span>
+
+                      <input
+                        type="text"
+                        name="postalCode"
+                        value={legalProfile.address.postalCode}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+
+                    <label className="dashboard__field">
+                      <span>País</span>
+
+                      <input
+                        type="text"
+                        name="country"
+                        value={legalProfile.address.country}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="dashboard__verification-note">
+                  <strong>Verificación de identidad</strong>
+
+                  <p>
+                    Guardar estos datos no significa que hayan sido verificados.
+                    Más adelante BeeUX solicitará la documentación necesaria
+                    para confirmar la identidad o la empresa antes de habilitar
+                    la firma definitiva del contrato.
+                  </p>
+                </div>
+
+                {legalProfileMessage && (
+                  <p className="dashboard__form-message dashboard__form-message--success">
+                    {legalProfileMessage}
+                  </p>
+                )}
+
+                {legalProfileError && (
+                  <p className="dashboard__form-message dashboard__form-message--error">
+                    {legalProfileError}
+                  </p>
+                )}
+
+                {hasSavedLegalProfile && (
+                  <button
+                    className="dashboard__cancel-edit-button"
+                    type="button"
+                    onClick={() => {
+                      setLegalProfile({
+                        entityType:
+                          currentUser?.legalProfile?.entityType || "individual",
+                        legalName: currentUser?.legalProfile?.legalName || "",
+                        taxId: currentUser?.legalProfile?.taxId || "",
+                        phone: currentUser?.legalProfile?.phone || "",
+                        representativeName:
+                          currentUser?.legalProfile?.representativeName || "",
+                        address: {
+                          street:
+                            currentUser?.legalProfile?.address?.street || "",
+                          exteriorNumber:
+                            currentUser?.legalProfile?.address
+                              ?.exteriorNumber || "",
+                          interiorNumber:
+                            currentUser?.legalProfile?.address
+                              ?.interiorNumber || "",
+                          neighborhood:
+                            currentUser?.legalProfile?.address?.neighborhood ||
+                            "",
+                          city: currentUser?.legalProfile?.address?.city || "",
+                          state:
+                            currentUser?.legalProfile?.address?.state || "",
+                          postalCode:
+                            currentUser?.legalProfile?.address?.postalCode ||
+                            "",
+                          country:
+                            currentUser?.legalProfile?.address?.country || "",
+                        },
+                      });
+
+                      setLegalProfileMessage("");
+                      setLegalProfileError("");
+                      setIsEditingLegalProfile(false);
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                )}
+
                 <button
-                  className="dashboard__cancel-edit-button"
-                  type="button"
-                  onClick={() => {
-                    setLegalProfile({
-                      entityType:
-                        currentUser?.legalProfile?.entityType || "individual",
-                      legalName:
-                        currentUser?.legalProfile?.legalName || "",
-                      taxId: currentUser?.legalProfile?.taxId || "",
-                      phone: currentUser?.legalProfile?.phone || "",
-                      representativeName:
-                        currentUser?.legalProfile?.representativeName || "",
-                      address: {
-                        street:
-                          currentUser?.legalProfile?.address?.street || "",
-                        exteriorNumber:
-                          currentUser?.legalProfile?.address
-                            ?.exteriorNumber || "",
-                        interiorNumber:
-                          currentUser?.legalProfile?.address
-                            ?.interiorNumber || "",
-                        neighborhood:
-                          currentUser?.legalProfile?.address?.neighborhood ||
-                          "",
-                        city:
-                          currentUser?.legalProfile?.address?.city || "",
-                        state:
-                          currentUser?.legalProfile?.address?.state || "",
-                        postalCode:
-                          currentUser?.legalProfile?.address?.postalCode ||
-                          "",
-                        country:
-                          currentUser?.legalProfile?.address?.country || "",
-                      },
-                    });
-
-                    setLegalProfileMessage("");
-                    setLegalProfileError("");
-                    setIsEditingLegalProfile(false);
-                  }}
+                  className="dashboard__save-button"
+                  type="submit"
+                  disabled={isSavingLegalProfile}
                 >
-                  Cancelar
+                  {isSavingLegalProfile
+                    ? "Guardando..."
+                    : "Guardar datos legales"}
                 </button>
-              )}
-
-              <button
-                className="dashboard__save-button"
-                type="submit"
-                disabled={isSavingLegalProfile}
-              >
-                {isSavingLegalProfile
-                  ? "Guardando..."
-                  : "Guardar datos legales"}
-              </button>
-            </form>
+              </form>
             )}
           </section>
         </div>

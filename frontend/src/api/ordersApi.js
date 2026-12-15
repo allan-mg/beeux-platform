@@ -55,3 +55,19 @@ export const createCheckoutSession = ({ token, orderId }) =>
 
     return data;
   });
+
+export const confirmOrderPayment = ({ token, orderId }) =>
+  fetch(`${API_BASE_URL}/orders/${orderId}/confirm-payment`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  }).then(async (res) => {
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || `Error: ${res.status}`);
+    }
+
+    return data;
+  });

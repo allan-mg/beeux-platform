@@ -5,6 +5,93 @@ const Contract = require("../models/contract");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+const confirmPaidSession = async (session) => {
+  if (
+    session.mode !== "payment" ||
+    session.payment_status !== "paid" ||
+    session.status !== "complete" ||
+    !session.payment_intent
+  ) {
+    const error = new Error("El pago todavía no está confirmado.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const order = await Order.findOne({
+    _id: session.metadata?.orderId,
+    stripeCheckoutSessionId: session.id,
+  });
+
+  if (!order) {
+    const error = new Error("No se encontró la orden asociada.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (
+    String(order.user) !== session.metadata?.userId ||
+    session.amount_total !== Math.round(order.amount * 100) ||
+    session.currency !== order.currency.toLowerCase()
+  ) {
+    const error = new Error("Los datos del pago no coinciden con la orden.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!["pending", "paid"].includes(order.status)) {
+    const error = new Error("La orden no puede confirmarse.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const updatedOrder = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      stripeCheckoutSessionId: session.id,
+      status: { $in: ["pending", "paid"] },
+    },
+    {
+      $set: {
+        status: "paid",
+        stripePaymentIntentId: session.payment_intent,
+      },
+    },
+    {
+      returnDocument: "after",
+    },
+  );
+
+  if (!updatedOrder) {
+    const error = new Error("No se pudo confirmar la orden.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const contract = await Contract.findOneAndUpdate(
+    {
+      order: updatedOrder._id,
+    },
+    {
+      $setOnInsert: {
+        user: updatedOrder.user,
+        order: updatedOrder._id,
+        service: updatedOrder.service,
+        serviceName: updatedOrder.serviceName,
+        status: "awaiting_legal_data",
+      },
+    },
+    {
+      returnDocument: "after",
+      upsert: true,
+    },
+  );
+
+  return {
+    order: updatedOrder,
+    contract,
+  };
+};
+
 const handleStripeWebhook = async (req, res) => {
   const signature = req.headers["stripe-signature"];
 
@@ -25,41 +112,9 @@ const handleStripeWebhook = async (req, res) => {
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object;
-      const orderId = session.metadata?.orderId;
 
-      if (orderId) {
-        const order = await Order.findByIdAndUpdate(
-          orderId,
-          {
-            status: "paid",
-            stripeCheckoutSessionId: session.id,
-            stripePaymentIntentId: session.payment_intent || null,
-          },
-          {
-            returnDocument: "after",
-          },
-        );
-
-        if (order) {
-          await Contract.findOneAndUpdate(
-            {
-              order: order._id,
-            },
-            {
-              $setOnInsert: {
-                user: order.user,
-                order: order._id,
-                service: order.service,
-                serviceName: order.serviceName,
-                status: "awaiting_legal_data",
-              },
-            },
-            {
-              returnDocument: "after",
-              upsert: true,
-            },
-          );
-        }
+      if (session.payment_status === "paid") {
+        await confirmPaidSession(session);
       }
     }
 
@@ -75,6 +130,49 @@ const handleStripeWebhook = async (req, res) => {
   }
 };
 
+const confirmOrderPayment = async (req, res, next) => {
+  try {
+    const order = await Order.findOne({
+      _id: req.params.orderId,
+      user: req.user._id,
+    });
+
+    if (!order) {
+      const error = new Error("Orden no encontrada.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    if (!order.stripeCheckoutSessionId) {
+      const error = new Error("La orden no tiene una sesión de pago.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    if (!["pending", "paid"].includes(order.status)) {
+      const error = new Error("La orden no puede confirmarse.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(
+      order.stripeCheckoutSessionId,
+    );
+
+    const result = await confirmPaidSession(session);
+
+    return res.send({
+      message: "Pago confirmado correctamente.",
+      orderId: result.order._id,
+      status: result.order.status,
+      contractId: result.contract._id,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   handleStripeWebhook,
+  confirmOrderPayment,
 };

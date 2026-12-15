@@ -2,6 +2,21 @@ const Brief = require("../models/brief");
 const briefTemplates = require("../config/briefTemplates");
 const { createProjectFromBrief } = require("../utils/projectFlow");
 
+const getMyPendingBriefs = async (req, res, next) => {
+  try {
+    const briefs = await Brief.find({
+      user: req.user._id,
+      status: { $in: ["pending", "in_progress"] },
+    })
+      .select("order serviceName status createdAt")
+      .sort({ createdAt: -1 });
+
+    res.send(briefs);
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getBriefByOrder = async (req, res, next) => {
   try {
     const brief = await Brief.findOne({
@@ -105,6 +120,7 @@ const updateBriefByOrder = async (req, res, next) => {
 };
 
 module.exports = {
+  getMyPendingBriefs,
   getBriefByOrder,
   updateBriefByOrder,
 };

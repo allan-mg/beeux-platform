@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import Header from "../../components/Header/Header";
 import Footer from "../../components/Footer/Footer";
 import {
@@ -13,6 +13,7 @@ import "./ContractDetails.css";
 
 function ContractDetails() {
   const { orderId } = useParams();
+  const navigate = useNavigate();
 
   const [contract, setContract] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -344,6 +345,16 @@ function ContractDetails() {
                   onClick={handleOpenSignedContractPdf}
                 >
                   Ver contrato firmado
+                </button>
+              )}
+
+              {isSigned && (
+                <button
+                  className="contract-details__button"
+                  type="button"
+                  onClick={() => navigate(`/briefs/${orderId}`)}
+                >
+                  Continuar al brief
                 </button>
               )}
             </div>

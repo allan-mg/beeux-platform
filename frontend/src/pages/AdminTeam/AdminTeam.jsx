@@ -16,37 +16,46 @@ function AdminTeam() {
   const [teamMembers, setTeamMembers] = useState([]);
   const [formData, setFormData] = useState({ name: "", email: "" });
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() =>
+    Boolean(localStorage.getItem("jwt")),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [memberActionId, setMemberActionId] = useState("");
   const [passwordResetActionId, setPasswordResetActionId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const loadTeamMembers = () => {
+  useEffect(() => {
     const token = localStorage.getItem("jwt");
 
     if (!token) {
-      setIsLoading(false);
       return;
     }
 
-    return getTeamMembers(token, { includeInactive: true })
+    let isActive = true;
+
+    getTeamMembers(token, { includeInactive: true })
       .then((data) => {
-        setTeamMembers(data);
+        if (isActive) {
+          setTeamMembers(data);
+        }
       })
       .catch((error) => {
-        setErrorMessage(
-          error.message || error || "No se pudo cargar el equipo.",
-        );
+        if (isActive) {
+          setErrorMessage(
+            error.message || error || "No se pudo cargar el equipo.",
+          );
+        }
       })
       .finally(() => {
-        setIsLoading(false);
+        if (isActive) {
+          setIsLoading(false);
+        }
       });
-  };
 
-  useEffect(() => {
-    loadTeamMembers();
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   const handleChange = (event) => {
