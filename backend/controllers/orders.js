@@ -8,48 +8,80 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
-const createOrder = (req, res, next) => {
+const createOrder = async (req, res, next) => {
   const { serviceSlug, billingType = "one-time" } = req.body;
 
-  Service.findOne({
-    slug: serviceSlug,
-    active: true,
-  })
-    .then((service) => {
-      if (!service) {
-        const error = new Error("Service not found");
-        error.statusCode = 404;
+  try {
+    if (!["one-time", "monthly", "yearly"].includes(billingType)) {
+      const error = new Error("Invalid billing type");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const service = await Service.findOne({
+      slug: serviceSlug,
+      active: true,
+    });
+
+    if (!service) {
+      const error = new Error("Service not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    let amount = service.price;
+
+    if (billingType === "yearly") {
+      if (!service.yearlyPrice) {
+        const error = new Error(
+          "Yearly billing is not available for this service",
+        );
+        error.statusCode = 400;
         throw error;
       }
 
-      let amount = service.price;
+      amount = service.yearlyPrice;
+    }
 
-      if (billingType === "yearly") {
-        if (!service.yearlyPrice) {
-          const error = new Error(
-            "Yearly billing is not available for this service",
-          );
-          error.statusCode = 400;
-          throw error;
-        }
+    const orderFilter = {
+      user: req.user._id,
+      service: service._id,
+      billingType,
+      status: "pending",
+    };
 
-        amount = service.yearlyPrice;
-      }
+    // Reutilizar una orden pendiente equivalente.
+    const existingOrder = await Order.findOne(orderFilter);
 
-      return Order.create({
-        user: req.user._id,
-        service: service._id,
+    if (existingOrder) {
+      return res.status(200).send(existingOrder);
+    }
+
+    try {
+      const order = await Order.create({
+        ...orderFilter,
         serviceName: service.name,
         serviceSlug: service.slug,
         amount,
         currency: service.currency,
-        billingType,
       });
-    })
-    .then((order) => {
-      res.status(201).send(order);
-    })
-    .catch(next);
+
+      return res.status(201).send(order);
+    } catch (error) {
+      // Resolver solicitudes concurrentes.
+      if (error.code === 11000) {
+        const concurrentOrder = await Order.findOne(orderFilter);
+
+        if (concurrentOrder) {
+          return res.status(200).send(concurrentOrder);
+        }
+      }
+
+      throw error;
+    }
+  } catch (error) {
+    return next(error);
+  }
 };
 
 const getOrderById = (req, res, next) => {

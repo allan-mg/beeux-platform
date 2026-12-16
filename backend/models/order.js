@@ -71,4 +71,20 @@ const orderSchema = new mongoose.Schema(
   },
 );
 
+// Evitar órdenes pendientes duplicadas para un mismo servicio.
+orderSchema.index(
+  {
+    user: 1,
+    service: 1,
+    billingType: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: "pending",
+    },
+    name: "unique_pending_order_per_service",
+  },
+);
+
 module.exports = mongoose.model("Order", orderSchema);
