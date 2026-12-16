@@ -84,6 +84,28 @@ const createOrder = async (req, res, next) => {
   }
 };
 
+const getMyPendingOrders = async (req, res, next) => {
+  try {
+    const orders = await Order.find({
+      user: req.user._id,
+      status: "pending",
+      stripeCheckoutSessionId: {
+        $type: "string",
+        $ne: "",
+      },
+    })
+      .select(
+        "_id serviceName serviceSlug amount currency billingType status createdAt",
+      )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.send(orders);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const getOrderById = (req, res, next) => {
   Order.findOne({
     _id: req.params.orderId,
@@ -302,6 +324,7 @@ const createCheckoutSession = async (req, res, next) => {
 
 module.exports = {
   createOrder,
+  getMyPendingOrders,
   getOrderById,
   createCheckoutSession,
 };

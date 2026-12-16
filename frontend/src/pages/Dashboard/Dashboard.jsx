@@ -7,6 +7,7 @@ import CurrentUserContext from "../../contexts/CurrentUserContext";
 import { getMyContracts } from "../../api/contractsApi";
 import { getMyPendingBriefs } from "../../api/briefsApi";
 import { getMyProjects } from "../../api/projectsApi";
+import { getMyPendingOrders } from "../../api/ordersApi";
 import { updateLegalProfile } from "../../api/authApi";
 
 import "./Dashboard.css";
@@ -17,6 +18,8 @@ function Dashboard() {
   const [contracts, setContracts] = useState([]);
   const [projects, setProjects] = useState([]);
   const [pendingBriefs, setPendingBriefs] = useState([]);
+  const [pendingOrders, setPendingOrders] = useState([]);
+  const [pendingOrdersError, setPendingOrdersError] = useState("");
   const [briefsError, setBriefsError] = useState("");
 
   const [isSavingLegalProfile, setIsSavingLegalProfile] = useState(false);
@@ -49,6 +52,17 @@ function Dashboard() {
     if (!token) {
       return;
     }
+
+    getMyPendingOrders(token)
+      .then((data) => {
+        setPendingOrders(data);
+        setPendingOrdersError("");
+      })
+      .catch((error) => {
+        setPendingOrdersError(
+          error.message || "No se pudieron cargar los pagos pendientes.",
+        );
+      });
 
     getMyPendingBriefs(token)
       .then((data) => {
@@ -232,6 +246,64 @@ function Dashboard() {
               <strong>0</strong>
             </article>
           </div>
+
+          {pendingOrdersError && <p role="alert">{pendingOrdersError}</p>}
+
+          {pendingOrders.length > 0 && (
+            <section className="dashboard__contracts">
+              <div className="dashboard__section-header">
+                <div>
+                  <span className="dashboard__section-eyebrow">Pagos</span>
+
+                  <h2 className="dashboard__section-title">
+                    Pagos pendientes de confirmación
+                  </h2>
+                </div>
+              </div>
+
+              <div className="dashboard__contracts-list">
+                {pendingOrders.map((order) => (
+                  <article className="dashboard__contract" key={order._id}>
+                    <div>
+                      <h3 className="dashboard__contract-title">
+                        {order.serviceName}
+                      </h3>
+
+                      <p className="dashboard__contract-status">
+                        Estado: Pago sin confirmar
+                      </p>
+
+                      <p className="dashboard__contract-status">
+                        Importe:{" "}
+                        {new Intl.NumberFormat("es-MX", {
+                          style: "currency",
+                          currency: order.currency,
+                          currencyDisplay: "code",
+                        }).format(order.amount)}
+                      </p>
+                    </div>
+
+                    <div className="dashboard__contract-meta">
+                      <span>
+                        Creado:{" "}
+                        {new Date(order.createdAt).toLocaleDateString("es-MX")}
+                      </span>
+
+                      <button
+                        type="button"
+                        className="dashboard__contract-button"
+                        onClick={() => {
+                          window.location.href = `/checkout/success?orderId=${order._id}`;
+                        }}
+                      >
+                        Comprobar pago
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
 
           {pendingContracts.length > 0 && (
             <section className="dashboard__contracts">

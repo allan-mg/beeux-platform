@@ -71,3 +71,21 @@ export const confirmOrderPayment = ({ token, orderId }) =>
 
     return data;
   });
+
+export const getMyPendingOrders = async (token) => {
+  const response = await fetch(`${API_BASE_URL}/orders/me/pending`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+
+    throw new Error(
+      data.message || "No se pudieron cargar los pagos pendientes.",
+    );
+  }
+
+  return response.json();
+};
