@@ -1,3 +1,4 @@
+const { randomUUID } = require("node:crypto");
 const mongoose = require("mongoose");
 const Stripe = require("stripe");
 const Order = require("../models/order");
@@ -68,77 +69,203 @@ const getOrderById = (req, res, next) => {
     .catch(next);
 };
 
-const createCheckoutSession = (req, res, next) => {
+const createCheckoutSession = async (req, res, next) => {
   const { orderId } = req.body;
 
-  if (!mongoose.isObjectIdOrHexString(orderId)) {
-    const error = new Error("Invalid orderId");
-    error.statusCode = 400;
-    return next(error);
-  }
+  const createError = (message, statusCode) =>
+    Object.assign(new Error(message), { statusCode });
 
-  Order.findOne({
-    _id: orderId,
-    user: req.user._id,
-  })
-    .then((order) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(orderId)) {
+      throw createError("Identificador de orden inválido.", 400);
+    }
+
+    const orderFilter = {
+      _id: orderId,
+      user: req.user._id,
+    };
+
+    const successUrl = `${frontendUrl}/checkout/success?orderId=${orderId}`;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      let order = await Order.findOne(orderFilter);
+
       if (!order) {
-        const error = new Error("Order not found");
-        error.statusCode = 404;
-        throw error;
+        throw createError("Orden no encontrada.", 404);
+      }
+
+      if (order.status === "paid") {
+        return res.send({ url: successUrl });
       }
 
       if (order.status !== "pending") {
-        const error = new Error("Order is not available for payment");
-        error.statusCode = 400;
-        throw error;
+        throw createError("La orden no está disponible para pago.", 409);
       }
 
-      return stripe.checkout.sessions.create({
-        mode: "payment",
+      // Consultar una sesión existente antes de crear otra.
+      if (order.stripeCheckoutSessionId) {
+        const existingSession = await stripe.checkout.sessions.retrieve(
+          order.stripeCheckoutSessionId,
+        );
 
-        line_items: [
+        if (
+          existingSession.payment_status === "paid" ||
+          existingSession.status === "complete"
+        ) {
+          return res.send({ url: successUrl });
+        }
+
+        if (existingSession.status === "open" && existingSession.url) {
+          return res.send({
+            url: existingSession.url,
+          });
+        }
+
+        if (
+          existingSession.status !== "expired" ||
+          existingSession.payment_status !== "unpaid"
+        ) {
+          throw createError("No se puede iniciar otro intento de pago.", 409);
+        }
+
+        // La sesión anterior expiró sin completar el pago.
+        // Reservar atómicamente un nuevo intento.
+        order = await Order.findOneAndUpdate(
           {
-            price_data: {
-              currency: order.currency.toLowerCase(),
+            ...orderFilter,
+            status: "pending",
+            stripeCheckoutSessionId: existingSession.id,
+          },
+          {
+            $set: {
+              stripeCheckoutSessionId: null,
+              stripeCheckoutAttemptKey: randomUUID(),
+              stripeCheckoutAttemptStartedAt: new Date(),
+            },
+          },
+          { returnDocument: "after" },
+        );
 
-              product_data: {
-                name: order.serviceName,
+        if (!order) {
+          continue;
+        }
+      }
+
+      // Reservar una clave si todavía no existe un intento.
+      if (!order.stripeCheckoutAttemptKey) {
+        order = await Order.findOneAndUpdate(
+          {
+            ...orderFilter,
+            status: "pending",
+            stripeCheckoutSessionId: null,
+            stripeCheckoutAttemptKey: null,
+          },
+          {
+            $set: {
+              stripeCheckoutAttemptKey: randomUUID(),
+              stripeCheckoutAttemptStartedAt: new Date(),
+            },
+          },
+          { returnDocument: "after" },
+        );
+
+        if (!order) {
+          continue;
+        }
+      }
+
+      // No reutilizar una clave demasiado antigua si
+      // desconocemos el resultado del intento original.
+      const attemptStartedAt = order.stripeCheckoutAttemptStartedAt?.getTime();
+
+      const maxAttemptAge = 23 * 60 * 60 * 1000;
+
+      if (!attemptStartedAt || Date.now() - attemptStartedAt >= maxAttemptAge) {
+        throw createError(
+          "Existe un intento de pago que requiere revisión. Contacta a soporte antes de volver a pagar.",
+          409,
+        );
+      }
+
+      const session = await stripe.checkout.sessions.create(
+        {
+          mode: "payment",
+
+          line_items: [
+            {
+              price_data: {
+                currency: order.currency.toLowerCase(),
+
+                product_data: {
+                  name: order.serviceName,
+                },
+
+                unit_amount: Math.round(order.amount * 100),
               },
 
-              unit_amount: Math.round(order.amount * 100),
+              quantity: 1,
             },
+          ],
 
-            quantity: 1,
+          success_url: successUrl,
+          cancel_url: `${frontendUrl}/checkout/${order._id}`,
+
+          metadata: {
+            orderId: order._id.toString(),
+            userId: req.user._id.toString(),
           },
-        ],
-
-        success_url: `${frontendUrl}/checkout/success?orderId=${order._id}`,
-        cancel_url: `${frontendUrl}/checkout/${order._id}`,
-
-        metadata: {
-          orderId: order._id.toString(),
-          userId: req.user._id.toString(),
-        },
-      });
-    })
-    .then((session) =>
-      Order.findByIdAndUpdate(
-        orderId,
-        {
-          stripeCheckoutSessionId: session.id,
         },
         {
-          new: true,
+          idempotencyKey: order.stripeCheckoutAttemptKey,
         },
-      ).then(() => session),
-    )
-    .then((session) => {
-      res.send({
-        url: session.url,
-      });
-    })
-    .catch(next);
+      );
+
+      // Guardar la sesión únicamente si el intento
+      // sigue siendo el mismo.
+      const updatedOrder = await Order.findOneAndUpdate(
+        {
+          ...orderFilter,
+          status: "pending",
+          stripeCheckoutSessionId: null,
+          stripeCheckoutAttemptKey: order.stripeCheckoutAttemptKey,
+        },
+        {
+          $set: {
+            stripeCheckoutSessionId: session.id,
+          },
+        },
+        { returnDocument: "after" },
+      );
+
+      if (!updatedOrder) {
+        continue;
+      }
+
+      if (session.status === "complete" || session.payment_status === "paid") {
+        return res.send({ url: successUrl });
+      }
+
+      if (session.status === "open" && session.url) {
+        return res.send({ url: session.url });
+      }
+    }
+
+    throw createError(
+      "No se pudo preparar la sesión de pago. Intenta nuevamente.",
+      409,
+    );
+  } catch (error) {
+    if (error.code === "idempotency_key_in_use") {
+      return next(
+        createError(
+          "Ya estamos preparando tu pago. Intenta nuevamente en unos segundos.",
+          409,
+        ),
+      );
+    }
+
+    return next(error);
+  }
 };
 
 module.exports = {

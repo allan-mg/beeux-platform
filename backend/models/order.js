@@ -51,6 +51,16 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
+    stripeCheckoutAttemptKey: {
+      type: String,
+      default: null,
+    },
+
+    stripeCheckoutAttemptStartedAt: {
+      type: Date,
+      default: null,
+    },
+
     stripePaymentIntentId: {
       type: String,
       default: null,
