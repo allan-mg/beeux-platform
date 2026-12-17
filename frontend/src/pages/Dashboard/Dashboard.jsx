@@ -256,7 +256,7 @@ function Dashboard() {
                   <span className="dashboard__section-eyebrow">Pagos</span>
 
                   <h2 className="dashboard__section-title">
-                    Pagos pendientes de confirmación
+                    Contrataciones pendientes de confirmación
                   </h2>
                 </div>
               </div>
@@ -270,7 +270,10 @@ function Dashboard() {
                       </h3>
 
                       <p className="dashboard__contract-status">
-                        Estado: Pago sin confirmar
+                        Estado:{" "}
+                        {order.status === "paid"
+                          ? "Pago confirmado, contrato pendiente"
+                          : "Pago sin confirmar"}
                       </p>
 
                       <p className="dashboard__contract-status">
@@ -296,7 +299,9 @@ function Dashboard() {
                           window.location.href = `/checkout/success?orderId=${order._id}`;
                         }}
                       >
-                        Comprobar pago
+                        {order.status === "paid"
+                          ? "Recuperar contrato"
+                          : "Comprobar pago"}
                       </button>
                     </div>
                   </article>

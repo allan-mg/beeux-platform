@@ -67,24 +67,35 @@ const confirmPaidSession = async (session) => {
     throw error;
   }
 
-  const contract = await Contract.findOneAndUpdate(
-    {
-      order: updatedOrder._id,
-    },
-    {
-      $setOnInsert: {
+  // Buscar primero si la orden ya tiene un contrato.
+  let contract = await Contract.findOne({
+    order: updatedOrder._id,
+  });
+
+  if (!contract) {
+    try {
+      contract = await Contract.create({
         user: updatedOrder.user,
         order: updatedOrder._id,
         service: updatedOrder.service,
         serviceName: updatedOrder.serviceName,
         status: "awaiting_legal_data",
-      },
-    },
-    {
-      returnDocument: "after",
-      upsert: true,
-    },
-  );
+      });
+    } catch (error) {
+      // Otra solicitud pudo haber creado el contrato simultáneamente.
+      if (error.code !== 11000) {
+        throw error;
+      }
+
+      contract = await Contract.findOne({
+        order: updatedOrder._id,
+      });
+
+      if (!contract) {
+        throw error;
+      }
+    }
+  }
 
   return {
     order: updatedOrder,

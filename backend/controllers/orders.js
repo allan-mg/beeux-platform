@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const Stripe = require("stripe");
 const Order = require("../models/order");
 const Service = require("../models/service");
-
+const Contract = require("../models/contract");
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -86,19 +86,56 @@ const createOrder = async (req, res, next) => {
 
 const getMyPendingOrders = async (req, res, next) => {
   try {
-    const orders = await Order.find({
-      user: req.user._id,
-      status: "pending",
-      stripeCheckoutSessionId: {
-        $type: "string",
-        $ne: "",
+    const orders = await Order.aggregate([
+      {
+        $match: {
+          user: req.user._id,
+          status: { $in: ["pending", "paid"] },
+          stripeCheckoutSessionId: {
+            $type: "string",
+            $ne: "",
+          },
+        },
       },
-    })
-      .select(
-        "_id serviceName serviceSlug amount currency billingType status createdAt",
-      )
-      .sort({ createdAt: -1 })
-      .lean();
+      {
+        $lookup: {
+          from: Contract.collection.name,
+          localField: "_id",
+          foreignField: "order",
+          as: "matchingContracts",
+        },
+      },
+      {
+        $match: {
+          $or: [
+            {
+              status: "pending",
+            },
+            {
+              status: "paid",
+              "matchingContracts.0": { $exists: false },
+            },
+          ],
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          serviceName: 1,
+          serviceSlug: 1,
+          amount: 1,
+          currency: 1,
+          billingType: 1,
+          status: 1,
+          createdAt: 1,
+        },
+      },
+      {
+        $sort: {
+          createdAt: -1,
+        },
+      },
+    ]);
 
     return res.send(orders);
   } catch (error) {
