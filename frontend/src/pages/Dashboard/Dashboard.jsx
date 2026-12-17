@@ -8,7 +8,7 @@ import { getMyContracts } from "../../api/contractsApi";
 import { getMyPendingBriefs } from "../../api/briefsApi";
 import { getMyProjects } from "../../api/projectsApi";
 import { getMyPendingOrders } from "../../api/ordersApi";
-import { updateLegalProfile } from "../../api/authApi";
+import { updateLegalProfile, verifyDemoIdentity } from "../../api/authApi";
 
 import "./Dashboard.css";
 
@@ -26,6 +26,12 @@ function Dashboard() {
   const [legalProfileMessage, setLegalProfileMessage] = useState("");
   const [legalProfileError, setLegalProfileError] = useState("");
   const [isEditingLegalProfile, setIsEditingLegalProfile] = useState(false);
+
+  const [isVerifyingDemo, setIsVerifyingDemo] = useState(false);
+
+  const [demoVerificationError, setDemoVerificationError] = useState("");
+
+  const isDemoMode = import.meta.env.VITE_DEMO_MODE === "true";
 
   const [legalProfile, setLegalProfile] = useState(() => ({
     entityType: currentUser?.legalProfile?.entityType || "individual",
@@ -211,6 +217,40 @@ function Dashboard() {
       .finally(() => {
         setIsSavingLegalProfile(false);
       });
+  };
+
+  const handleDemoVerification = async () => {
+    const token = localStorage.getItem("jwt");
+
+    if (!token) {
+      setDemoVerificationError("No se encontró una sesión activa.");
+      return;
+    }
+
+    setIsVerifyingDemo(true);
+    setDemoVerificationError("");
+    setLegalProfileMessage("");
+
+    try {
+      const data = await verifyDemoIdentity(token);
+
+      const updatedContracts = await getMyContracts(token);
+
+      setCurrentUser(data.user);
+      setContracts(updatedContracts);
+
+      setLegalProfileMessage(
+        "Verificación simulada completada. Ya puedes continuar con tu contrato.",
+      );
+    } catch (error) {
+      setDemoVerificationError(
+        error.message ||
+          String(error) ||
+          "No se pudo completar la verificación.",
+      );
+    } finally {
+      setIsVerifyingDemo(false);
+    }
   };
 
   return (
@@ -482,7 +522,10 @@ function Dashboard() {
               <div
                 className={`dashboard__verification dashboard__verification--${verificationStatus}`}
               >
-                {verificationLabels[verificationStatus]}
+                {verificationStatus === "verified" &&
+                currentUser?.identityVerification?.provider === "demo"
+                  ? "Verificado (DEMO)"
+                  : verificationLabels[verificationStatus]}
               </div>
             </div>
 
@@ -557,6 +600,32 @@ function Dashboard() {
                       Tus datos están guardados, pero la verificación de
                       identidad o empresa todavía puede estar pendiente.
                     </p>
+
+                    {isDemoMode && (
+                      <>
+                        <p>
+                          Estás utilizando un entorno de demostración. No se
+                          realizará una verificación de identidad real.
+                        </p>
+
+                        <button
+                          className="dashboard__edit-legal-button"
+                          type="button"
+                          onClick={handleDemoVerification}
+                          disabled={isVerifyingDemo}
+                        >
+                          {isVerifyingDemo
+                            ? "Verificando..."
+                            : "Simular verificación de identidad"}
+                        </button>
+                      </>
+                    )}
+
+                    {demoVerificationError && (
+                      <p className="dashboard__form-message dashboard__form-message--error">
+                        {demoVerificationError}
+                      </p>
+                    )}
                   </div>
                 )}
 

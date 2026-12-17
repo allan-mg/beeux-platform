@@ -265,7 +265,9 @@ const verifyCurrentUserForDevelopment = async (req, res, next) => {
     user.identityVerification.status = "verified";
     user.identityVerification.verificationType =
       user.legalProfile.entityType === "business" ? "business" : "identity";
-    user.identityVerification.provider = "development";
+    user.identityVerification.provider = req.demoVerification
+      ? "demo"
+      : "development";
     user.identityVerification.referenceId = `dev-${user._id}-${Date.now()}`;
     user.identityVerification.verifiedAt = new Date();
 

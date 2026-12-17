@@ -14,6 +14,7 @@ const auth = require("../middlewares/auth");
 const admin = require("../middlewares/admin");
 const developmentOnly = require("../middlewares/developmentOnly");
 const validateObjectId = require("../middlewares/validateObjectId");
+const demoOnly = require("../middlewares/demoOnly");
 
 const {
   verifyEmail,
@@ -72,6 +73,13 @@ router.post(
   "/users/me/dev-verify",
   developmentOnly,
   auth,
+  verifyCurrentUserForDevelopment,
+);
+
+router.post(
+  "/users/me/demo-verify",
+  auth,
+  demoOnly,
   verifyCurrentUserForDevelopment,
 );
 

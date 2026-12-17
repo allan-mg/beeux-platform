@@ -152,3 +152,19 @@ export const resendVerificationEmail = ({ email }) =>
 
     return data;
   });
+
+export const verifyDemoIdentity = (token) =>
+  fetch(`${API_BASE_URL}/users/me/demo-verify`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  }).then(async (res) => {
+    const data = await res.json();
+
+    if (!res.ok) {
+      return Promise.reject(data.message || `Error: ${res.status}`);
+    }
+
+    return data;
+  });
